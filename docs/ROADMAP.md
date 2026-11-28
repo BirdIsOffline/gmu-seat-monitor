@@ -1,16 +1,20 @@
 # Limitations and extension points
 
-The [README](../README.md) describes deployed features and verified results. The table below lists current limits and possible extensions.
+The deployed system has deliberate limits:
 
-| Area | Current limit | Possible extension |
-| --- | --- | --- |
-| Term lifecycle | Explicit term; CRN-only comparison cache | Validated term configuration, per-term state and UI filtering |
-| Scheduling | Best-effort dispatch and ephemeral runners | Independent missing-dispatch detection and rate-limited health alerts |
-| Source durability | Handoff can disappear before D1 receipt | Independently durable capture and explicit recovery ownership |
-| Access control | Shared bearer tokens | Reviewed edge access controls, rate limits and rotation policy |
-| Retention | Unbounded growth and retained replay identities | Export/retention policy preserving replay and event invariants |
-| Recovery | Local failure/replay tests; no production RPO/RTO | Isolated restore drills and defined recovery objectives |
-| Dashboard scale | 16,000 samples and 50 events | Pagination or aggregation before expanding workload |
-| Dependencies | Pins need maintenance; scoped npm overrides remain | Regular advisory review and tested dependency updates |
+| Area | Possible improvement |
+| --- | --- |
+| Single term and CRN-only cache | Per-term state and dashboard filtering |
+| Best-effort scheduling | Independent missing-dispatch detection |
+| Ephemeral source handoff | Durable capture outside the runner |
+| Shared tokens | Reviewed access controls, rate limits and rotation |
+| Growing history | Retention/export preserving replay identities |
+| Untested production recovery objectives | Isolated restore drills and defined targets |
+| Bounded dashboard queries | Pagination or aggregation before expansion |
+| Dependency overrides/pins | Regular reviewed updates |
 
-Extensions must preserve polling permission, sampling semantics and original history. Automatic registration and reconstruction of unobserved samples are outside scope. See [lifecycle](TERM_LIFECYCLE.md) and [historical recovery](CLOUDFLARE_DURABLE_HISTORY.md#failures-and-recovery).
+These are not completed features. Preserve polling permission, reservation rules,
+original history and separate delivery outcomes when extending the project.
+Automatic registration and reconstruction of unobserved samples remain outside scope.
+See [architecture](ARCHITECTURE.md), [lifecycle](TERM_LIFECYCLE.md) and
+[recovery](CLOUDFLARE_DURABLE_HISTORY.md#failures-and-recovery).

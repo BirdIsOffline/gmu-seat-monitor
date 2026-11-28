@@ -1,31 +1,32 @@
-# Course lifecycle and term archival
+# Course lifecycle and term changes
 
-## Current scope
-
-The [target table](../README.md#section-identity-and-lifecycle) has six active Spring 2027 sections and one retired section. Each identity declares number, section, name and status in monitor and dashboard configuration; CI checks parity.
-
-Only active identities are polled or notified. Retirement preserves state, observations, events and queries. The dashboard labels retired history and excludes it from active freshness. Status changes do not rewrite historical facts. No section retires automatically.
+The [current configuration](../README.md#section-identity-and-lifecycle) has six active
+Spring 2027 sections and retired IT 304 DL1. Monitor/dashboard status parity is tested.
+Retirement stops polling/alerts, preserves state and history, and excludes retired
+records from active freshness. No section retires automatically.
 
 ## Retirement and pause
 
-Change a section's status in both configurations, test the active allowlist, health, history preservation and freshness, then release through the normal PR process. Deploy dashboard presentation independently. Reactivation reuses state; missed openings during retirement cannot be reconstructed.
+Change status in both configurations, test active lookup/health rules, retained
+history and freshness, then publish through the protected PR procedure. Deploy
+dashboard presentation separately. Reactivation reuses state; openings missed while
+retired cannot be reconstructed. Delayed original historical submissions remain valid.
 
-To pause all live requests, stop dispatch and set `GMU_POLLING_APPROVED=false` or disable the operational workflow. Check for remaining runs. Preserve historical storage rather than deleting a database to stop polling. Offline tests remain available after monitoring ends.
+To pause all requests, stop dispatch and set `GMU_POLLING_APPROVED=false` or disable
+the workflow. Inspect remaining runs and preserve state/database contents.
 
-## Another term
+## Another term and archives
 
-Multi-term monitoring is not implemented. D1 records `(term, crn)`, but comparison state is CRN-only and dashboard queries have no term filter. Reused CRNs can mix baselines or histories unless all components are extended together.
+Multi-term monitoring is not implemented. D1 uses `(term, crn)`, but comparison
+state is CRN-only and dashboard queries lack term filters. Reused CRNs could mix
+baselines/history unless the components are extended or isolated together.
 
-Before changing terms:
+Before another term, obtain polling permission, configure exact identities, separate
+comparison state and add term-filtered queries. Preserve original rows/replay IDs;
+do not relabel existing history. Test reused CRNs, cold starts, invalid terms,
+multiple sections, statuses and reservations. Review backups and rollback before
+releasing monitor/dashboard independently.
 
-- Verify polling permission and exact identities for the new term and cadence.
-- Introduce explicit term configuration, separate comparison state and term-filtered queries.
-- Preserve original rows and replay IDs rather than reinterpreting them as new-term data.
-- Test reused CRNs, multiple sections, cold starts, invalid terms, lifecycle status and reservations offline.
-- Review backups, access and rollback; release monitor and dashboard independently.
-
-Each new term requires polling permission and reviewed configuration. Term switching and retirement are manual; missed observations cannot be reconstructed.
-
-## Archives
-
-Protect exports and recovery evidence. Preserve original IDs: deleting replay identities can change deduplication behavior. Retention must preserve baselines and a tested restore path. See [D1 recovery](CLOUDFLARE_DURABLE_HISTORY.md#failures-and-recovery) and [operations](../CLOUD_SETUP.md).
+Archives need private storage and preserved identities. Retention must preserve
+comparison/event baselines and a tested restore path; see
+[D1 recovery](CLOUDFLARE_DURABLE_HISTORY.md#failures-and-recovery).

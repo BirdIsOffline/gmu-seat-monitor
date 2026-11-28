@@ -1,50 +1,41 @@
-# Architecture and design decisions
+# Architecture and decisions
 
-## Deployed data flow
+The [system diagram](SYSTEM_DIAGRAM.md) shows deployed components. A five-minute
+external dispatcher starts gated GitHub Actions monitoring. Exact term/subject/number/
+section/CRN matching prevents sections sharing a course number from sharing state.
+Comparison state is cached by CRN; durable history uses `(term, crn)`.
 
-An external dispatcher invokes GitHub Actions at a five-minute best-effort cadence, as shown in the [system diagram](SYSTEM_DIAGRAM.md). The polling gate controls live checks; offline CI needs no monitoring credentials.
+For each successful lookup, alerts and state saving occur before optional capture.
+The health runner supervises monitoring. A separate process sends sanitized immutable
+checks to the ingestion Worker; D1 stores facts and repairs chronological events
+atomically. The dashboard reads that history through independent authentication.
 
-`monitor.py` resolves the term and matches exact subject, number, section and CRN. State is keyed by CRN for the current term and cached between jobs. History uses `(term, crn)` and copies completed lookups without another catalog request.
+## Reservation and state rules
 
-`health_runner.py` supervises monitoring and reports lookup health. Alerts and state saves precede capture for each course. A separate deadline-controlled process submits immutable sanitized checks to the ingestion Worker. D1 commits observations and chronological event repairs atomically. The dashboard reads the same history using independent authentication.
+Live alerts and capture share parsing. Recognized counts must agree and stay within
+0–1,000,000. Explicit unreserved availability is capped by total; reserved-only
+seats are non-actionable. Absent metadata permits uncertain candidates, while
+ambiguous/unparseable restrictions suppress them. Worker validation remains independent.
 
-## Decisions and tradeoffs
-
-| Decision | Reason and consequence |
-| --- | --- |
-| Exact section and CRN | Multiple sections share course numbers; title matching cannot separate state and alerts |
-| Explicit active/retired status | Stop polling without deleting facts; configuration parity is tested |
-| Reservation-aware candidates | Recognized counts must agree and be bounded; ambiguous metadata is non-actionable, while absent metadata remains uncertain |
-| Change-based alerts | Suppress unchanged/decreasing candidates while state survives; cold starts can notify on already-visible potential availability |
-| Separate history process | Capture/delivery failure cannot replace monitoring health or retry phone alerts |
-| Direct atomic D1 ingestion | Bounded projection requires no pending inbox, scheduled drain or persistent host |
-| Immutable UUID/body retries | Lost acknowledgements can be retried without duplicate observations; changed facts under the same UUID fail |
-| Separate dashboard/token | Read access does not disclose ingestion credentials or expose mutations; D1 binding itself is not read-only |
-| Manual Worker deployment | Git publication and offline CI do not implicitly change hosted services |
-
-The [D1 design](CLOUDFLARE_DURABLE_HISTORY.md) explains immutable observations and revisable event edges. The deployed [handoff](LIVE_HISTORY_ADAPTER.md) uses temporary runner storage; the [optional outbox](HISTORY_RELIABILITY.md) requires persistent POSIX storage.
-
-Cached state must be a JSON object. Loading preserves valid active and retired entries; a missing, unreadable or non-object cache uses the existing cold-start behavior. A missing or malformed per-course entry also has no prior actionable count. This is comparison state, not a durable history source or proof of a newly opened seat.
-
-Live alerts and historical capture share reservation parsing: only recognized count keys or supported text patterns contribute, every recognized count must agree, and counts are bounded to 1,000,000. Capture reduces inputs to public counts, absent metadata or a fixed unknown marker. Direct historical validation and the ingestion Worker still enforce their own schema and bounds.
+State must be a JSON object. Valid active and retired entries survive loading;
+missing, unreadable, non-object or malformed per-course state has no previous
+candidate count. Cold starts can notify on already-visible availability. This cache
+is not durable history or proof a seat just opened.
 
 ## Failure boundaries
 
-| Failure | Current behavior and limit |
+| Event | Consequence |
 | --- | --- |
-| Catalog error | Lookup fails; completed and failed sections stay distinguishable |
-| Missing/delayed dispatch | Coverage has gaps; transient openings cannot be reconstructed |
-| Missing, unreadable or invalid-shaped cache | Starts with an empty baseline; already-visible potential availability can notify again |
-| Bark error | Returns false without automatic retry; lookup health does not verify delivery |
-| Runner ends before D1 receipt | Unsubmitted facts may be permanently lost |
-| Commit with lost acknowledgement | Original UUID/body retry deduplicates accepted effects |
-| Delayed sample | Transaction repairs historical edges without issuing notifications |
-| Bad identity, tied time or conflicting UUID | Entire historical check is rejected |
-| Missing active observation | Aggregate freshness remains missing despite other recent records |
-| Database restore | Recovery depends on surviving recovery points/source; no production RPO/RTO is established |
+| Failed lookup | No invented observation; partial successful rows remain distinguishable |
+| Missed/delayed dispatch | Gaps and brief openings cannot be reconstructed |
+| Bark error | No automatic retry; lookup health does not prove delivery |
+| Runner lost before acknowledgement | Original observations may be lost |
+| Lost acknowledgement after commit | Identical UUID/body retry deduplicates effects |
+| Delayed historical sample | Adjacent events repaired without phone notifications |
+| Invalid identity, tied timestamp or conflicting UUID | Entire history batch rejected |
+| Missing active observation | Dashboard freshness remains incomplete |
 
-## Security and scope
-
-No student credentials or registration actions are part of this system. History contains public identities, counts, timestamps and fixed health categories. See [security](../SECURITY.md).
-
-The monitor is single-term. Its CRN-only cache and dashboard queries must be isolated or extended before identifiers are reused in another term. A term column in the database alone does not make the UI a multi-term browser.
+Direct D1 ingestion avoids a pending inbox/processor without claiming durable capture
+before receipt. The [optional persistent outbox](HISTORY_RELIABILITY.md) needs surviving
+POSIX storage and is not deployed. The single-term cache/UI must be extended or
+isolated before CRNs are reused in another term. See [lifecycle](TERM_LIFECYCLE.md).

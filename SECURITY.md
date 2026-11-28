@@ -2,32 +2,42 @@
 
 ## Boundaries
 
-The monitor makes read-only requests to the public catalog. It does not use student credentials, sign in, bypass access controls or perform registration. Scheduled access requires permission and the `GMU_POLLING_APPROVED` gate. Stop polling if access is denied or permission expires.
+The monitor only reads public catalog data. It does not sign into student accounts,
+bypass access controls or register for classes. Polling requires permission and the
+approval gate; stop on denied access or expired permission.
 
-Ingestion deliberately writes sanitized public observations to D1. The separate dashboard exposes authenticated fixed SELECT queries. Its binding is not an SQL-enforced read-only role: code restrictions, separate credentials and deployment review provide that boundary.
+Ingestion writes sanitized public observations to D1. Dashboard history uses a
+separate token and fixed SELECT queries. Its binding is not an SQL-enforced read-only
+role. There is no per-user authorization, application rate limiting or overlapping-token
+rotation. Shared-token exposure can disclose history.
 
 ## Credentials and data
 
-- Store the Bark key, ingestion endpoint and ingestion token in GitHub Actions secrets. Keep the dashboard token in a distinct Cloudflare secret and a private password manager.
-- Keep expiring, repository-scoped dispatch credentials outside source. Cloudflare management credentials do not belong in client payloads or monitoring steps.
-- Never publish student information, registration records, cookies, tokens, real endpoints, raw inventories, databases, exports or recovery evidence.
-- `.gitignore` covers known local files, not arbitrarily named exports. Review staged content and commit metadata; use GitHub noreply addresses for new commits.
-- For an exposed secret, revoke or rotate it, restrict affected logs, and assess historical copies. Removing the current file does not erase Git history or clones.
+Keep the Bark key, ingestion endpoint and ingestion token in Actions secrets.
+Keep the separate dashboard token in a Cloudflare secret and private password
+manager. Dispatcher credentials stay outside source; management credentials do
+not belong in monitoring steps or payloads. Never publish real endpoints, student
+information, cookies, raw responses, databases, exports or recovery records.
 
-Runner setup can print repository variables before application code runs. Supply the production endpoint through the secret context; keep exception messages, HTTP bodies and endpoint values out of reports. Existing exposed archives require separately authorized cleanup; see the [migration sequence](CLOUD_SETUP.md#endpoint-privacy-and-rollout).
+Runner setup can print variables before application masking. Use the secret context
+for the endpoint and fixed error categories for reports. See
+[endpoint privacy](CLOUD_SETUP.md#endpoint-privacy-and-rollout). A secret removed from
+the latest file can remain in history or clones; exposure needs containment and
+rotation, not just deletion. Git-ignore rules are only a guardrail.
 
-The ingestion API bounds payloads and accepts only public identity/count fields. It cannot establish the provenance of numeric observations. Errors use fixed categories; surrounding infrastructure must not log authorization headers or request bodies.
+## Workflows and dependencies
 
-Dashboard HTML is public; history JSON requires its read token. The token stays in tab memory, not persistent browser storage or URLs. A compromised browser or exposed token can read history. Per-user authorization, application rate limiting and overlapping-token rotation are not implemented.
+Offline PR CI has no live credentials, OIDC or deployment privilege. Operational
+monitoring, historical submission and manual Worker deployments remain separate.
+Actions use immutable verified SHAs, read-only repository tokens and disabled
+checkout credential persistence. Python has hash-locked requirements; npm uses
+its lockfile. [Repository controls](docs/REPOSITORY_SECURITY.md) describe enforcement.
 
-## Workflow and test isolation
+Tokens are scoped to their steps, but earlier code in the same job and trusted
+repository writers can still influence secret-bearing execution. Read-only GitHub
+permissions do not make Bark or ingestion credentials read-only.
 
-CI runs offline tests and disposable D1 fixtures without live monitoring credentials. Monitoring, history submission and manual Worker deployment are separate. Both workflows pin actions to verified upstream commit SHAs, use read-only repository permissions and disable checkout credential persistence. Python requirements pin the full dependency graph with artifact hashes; npm uses its committed lockfile. These controls require regular dependency review.
-
-Tests use synthetic tokens and public identifiers; keep real credentials and private data out of fixtures. The [dependency security record](docs/DEPENDENCY_SECURITY_REVIEW.md) documents an earlier remediation. See [repository hardening](docs/REPOSITORY_SECURITY.md) for historical findings, enforced controls and rollback guidance.
-
-## Reliability and disclosure
-
-API acceptance does not prove phone playback. Positive seat counts do not establish eligibility. Caches, ephemeral runners and best-effort dispatch are not durable capture guarantees. See [failure boundaries](docs/ARCHITECTURE.md#failure-boundaries).
-
-Report vulnerabilities through an existing private contact channel for the repository owner; keep secrets out of public issues. No dedicated private reporting channel is configured.
+Use synthetic test data. Counts cannot establish eligibility or phone delivery;
+ephemeral runners and caches cannot guarantee durable capture. Report vulnerabilities
+through an existing private contact with the owner, not public secret-bearing
+issues. No dedicated private reporting channel is configured.
