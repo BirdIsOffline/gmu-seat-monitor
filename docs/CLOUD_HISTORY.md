@@ -1,66 +1,60 @@
 # Historical ingestion protocol
 
-This reference describes the authenticated HTTP contract. The [D1 design](CLOUDFLARE_DURABLE_HISTORY.md) covers transactions, migrations and recovery; [structured handoff](LIVE_HISTORY_ADAPTER.md) covers production capture and submission. Python clients send HTTP to a Worker with a `DB` binding rather than connecting directly to D1.
-
-## Route and authentication
-
-Only `POST /v1/checks` accepts ingestion. There is no arbitrary SQL, read, dashboard or notification endpoint. Unknown paths/query strings and unsupported methods are rejected. Browser CORS is not enabled.
-
-Require HTTPS outside explicit loopback tests, JSON content type and `Authorization: Bearer <secret>`. `INGEST_TOKEN` is a Worker secret, not a Cloudflare management credential. The allowed token shape is 43–128 base64url characters; use cryptographically random values. Missing or malformed server configuration fails with 503; missing/incorrect client credentials receive 401 before parsing or D1 access. Authentication compares fixed-length SHA-256 digests without an early differing-byte return. Rotation is out of band; simultaneous-token rotation is not implemented.
+Only `POST /v1/checks` accepts ingestion. There are no SQL, read or notification
+routes; unknown paths/query strings and unsupported methods are rejected. HTTPS,
+JSON and `Authorization: Bearer <secret>` are required outside explicit loopback tests.
+The Worker secret `INGEST_TOKEN` is independent of Cloudflare management credentials.
 
 ## Request contract
 
-All fields are required, unknown fields are rejected, and request bodies are bounded to 64 KiB including streamed requests. Encoded/non-UTF-8 bodies are rejected. The maximum is 50 distinct observations.
+Bodies are UTF-8, at most 64 KiB, with at most 50 distinct observations. Unknown
+fields are rejected. Tokens are 43–128 base64url characters. Bad server configuration
+returns 503; missing/wrong credentials return 401 before parsing or D1 access.
+Authentication compares fixed-length SHA-256 digests without an early byte mismatch.
+CORS and overlapping-token rotation are not implemented.
 
-| Check field | Contract |
+| Check field | Required value |
 | --- | --- |
-| `version` | Integer protocol version 1 |
-| `check_id` | Canonical lowercase random UUID4, assigned once |
-| `executed_at_utc` | Valid fixed-width microsecond UTC timestamp: `YYYY-MM-DDTHH:MM:SS.ffffff+00:00` |
-| `duration_seconds` | Finite number from 0 through 86,400 |
+| `version` | Integer 1 |
+| `check_id` | Canonical lowercase UUID4, assigned once |
+| `executed_at_utc` | `YYYY-MM-DDTHH:MM:SS.ffffff+00:00` |
+| `duration_seconds` | Finite 0–86,400 |
 | `status` | `success` or `failed` |
-| `error_code` | Null on success; failed checks use `TIMEOUT`, `LOOKUP_TIMEOUT`, `COURSE_LOOKUP_FAILED` or `CHECK_FAILED` |
-| `observations` | Success requires at least one row; failed checks may retain successful partial rows or contain none |
+| `error_code` | Null on success; fixed TIMEOUT, LOOKUP_TIMEOUT, COURSE_LOOKUP_FAILED or CHECK_FAILED on failure |
+| `observations` | Nonempty on success; partial or empty on failure |
 
-| Observation field | Contract |
-| --- | --- |
-| `term` | Six digits |
-| `subject` | 1–10 uppercase letters |
-| `course_number` | 1–10 uppercase letters/digits |
-| `section` | 1–10 uppercase letters/digits/hyphens |
-| `crn` | 1–10 digits; unique with term within a check |
-| `total_available` | Null or integer 0–1,000,000; booleans, fractions and numeric strings are invalid |
-| `reserved_summary` | Null, literal `unknown`, or permitted bounded count fields |
+Observation fields are `term` (six digits), `subject` (1–10 uppercase letters),
+`course_number` (1–10 uppercase letters/digits), `section` (1–10 uppercase letters/
+digits/hyphens), `crn` (1–10 digits), `total_available` and `reserved_summary`.
+Term/CRN is unique within a check. Counts are null or integers 0–1,000,000; booleans,
+floats and numeric strings are invalid.
 
-Allowed reservation keys are `unreservedAvailable`, `unreservedRemaining`, `reservedAvailable` and `reservedRemaining`. Duplicate semantic unreserved keys must agree. The client reduces parseable public text to counts and unparseable text to `unknown`; raw labels, arbitrary errors, instructor/student details and original responses do not cross the boundary. The schema cannot prove the provenance of numeric facts.
+Reservation input is null, `unknown`, or bounded count fields:
+`unreservedAvailable`, `unreservedRemaining`, `reservedAvailable`, `reservedRemaining`.
+Duplicate semantic counts must agree. Public text becomes counts or `unknown`;
+raw labels, personal details, responses and arbitrary errors are not accepted.
+Validation cannot prove where numeric facts came from.
 
-## Derived values and acknowledgement
+## Results and retries
 
-The Worker derives unreserved availability, classification and potential count rather than accepting events from the caller. Missing totals break event inference. Zero is full; explicit zero unreserved is reserved-only; positive unreserved is capped by total. Missing reservation metadata permits uncertain potential availability, while unparseable restrictions suppress candidates. A first historical observation establishes a baseline without an event; subsequent increases can create `unreserved_increase` or `possible_increase`.
+The Worker derives classifications and candidate counts. A missing total breaks
+inference; zero is full, explicit zero unreserved is reserved-only, positive
+unreserved is capped by total. Absent reservation metadata permits uncertain
+availability; ambiguous restrictions suppress candidates. First observations have
+no historical event. Later increases can create `unreserved_increase` or `possible_increase`.
 
-Success is HTTP 200 with `INGESTED` and the matching original check UUID after the complete transaction commits. Retrying original or semantically reordered facts deduplicates accepted effects. Changed UUID contents, tied course timestamps or changed identity return conflict. Delayed new samples are accepted under schema 0002 and repair chronological edges.
+HTTP 200 with `INGESTED` and the matching UUID acknowledges a complete commit.
+Statuses 400/401/409/413/415/503 mean invalid input/authentication/conflict/size/media/
+unavailable. Responses are `no-store` with fixed categories, not SQL or raw exceptions.
 
-| HTTP status | Meaning |
-| --- | --- |
-| 400 | Invalid input |
-| 401 | Client authentication rejected |
-| 409 | Identity/time/idempotency conflict |
-| 413 | Payload too large |
-| 415 | Unsupported media |
-| 503 | Configuration or storage unavailable |
+`prepare_check` creates immutable bytes; `validate_prepared` checks them before
+storage/transmission. Keep the UUID, time and facts for retries. The generic client
+makes up to three attempts with bounded backoff and 3.05/10-second connection/read
+inactivity limits. It retries transport/acknowledgement failures and 408/429/5xx,
+not permanent errors or redirects. These are not total wall-clock limits.
 
-Responses are `no-store` with fixed codes, not SQL, exception text, headers or request bodies. Worker logs use fixed conflict/unavailable categories. Surrounding services must not enable raw authorization/body logging.
-
-## Python client
-
-`prepare_check` produces immutable `PreparedCheck.body` and `validate_prepared` rechecks it before storage/transmission. Generate UUID/time once and retain the same bytes across retries; new time or identity is a new check, not a retry.
-
-The generic client defaults to 3.05/10-second connection/read inactivity timeouts and three attempts, with bounded backoff. It retries transport/acknowledgement failures and HTTP 408/429/5xx, not permanent errors or redirects. It requires an exact bounded acknowledgement and disables ambient proxy/netrc credentials by default. These timeouts are not a wall-clock deadline; production submission uses a supervised child process.
-
-`CloudHistoryClient.from_env()` is a generic library interface using `GMU_HISTORY_ENABLED`, `GMU_HISTORY_ENDPOINT` and `GMU_HISTORY_TOKEN`. The deployed submitter intentionally uses dedicated `GMU_HISTORY_PRODUCTION_ENDPOINT` and `GMU_HISTORY_PRODUCTION_TOKEN`, without fallback. [Operations](../CLOUD_SETUP.md#configuration-boundaries) is the configuration reference.
-
-## Schema compatibility
-
-Migration 0001 used strict append ordering and rejected newly backdated checks. Migration 0002 replaced that ordering while retaining the HTTP contract, original check IDs and accepted facts. Legacy receipt time is unknown and observation UUID mappings must survive recovery. Do not apply the earlier strict-order model to current direct ingestion or confuse it with the optional local outbox's attempted frontier.
-
-Use [local validation](LOCAL_DEMO.md) for disposable fixtures. Public dummy tokens in local examples are not valid production credentials.
+Generic `from_env()` uses `GMU_HISTORY_ENDPOINT`/`GMU_HISTORY_TOKEN`; production uses
+only dedicated production names in [operations](../CLOUD_SETUP.md#configuration-boundaries).
+The supervised [handoff](LIVE_HISTORY_ADAPTER.md) supplies a total deadline. Schema
+0002 accepts delayed facts; the optional outbox retains stricter ordering. See
+[D1 recovery](CLOUDFLARE_DURABLE_HISTORY.md#failures-and-recovery).

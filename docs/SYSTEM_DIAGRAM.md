@@ -1,6 +1,7 @@
 # GMU Seat Monitor — system diagram
 
-The diagram shows the Spring 2027 monitoring workflow, state comparison, Bark notifications, D1 ingestion, and the separate historical dashboard.
+The deployed path separates monitoring/notifications, historical ingestion and the
+read-only dashboard. The optional persistent outbox is not part of this diagram.
 
 ```mermaid
 flowchart TB
@@ -21,14 +22,10 @@ flowchart TB
     M -.-> K
 ```
 
-## Service boundaries
+Six active sections and one retired section have separate CRN identities. Only
+active observations affect freshness. Ingestion and dashboard use different tokens;
+Git publication does not deploy either Worker. Runner loss before acknowledgement
+can lose observations. No student login or registration operation is included.
 
-- No student account login, enrollment, registration changes or CAPTCHA bypass.
-- Cloudflare ingestion and dashboard use distinct authentication secrets; the dashboard is a separate read-only query path.
-- Historical source facts can still be lost if an ephemeral GitHub runner disappears before acknowledgment.
-- The [target configuration](../README.md#section-identity-and-lifecycle) has six active identities and one retired identity. CRNs separate sections; active observations alone determine freshness. See [term lifecycle](TERM_LIFECYCLE.md).
-- Cloudflare Worker deployment is manual and separate from Git publication.
-
-## Offline verification
-
-See [local validation](LOCAL_DEMO.md) for synthetic demonstrations and the full regression suite. Tests use mocked APIs and disposable databases without live credentials or university requests.
+[Design decisions](ARCHITECTURE.md) · [Offline tests](LOCAL_DEMO.md) ·
+[Current targets](../README.md#section-identity-and-lifecycle)

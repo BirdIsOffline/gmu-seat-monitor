@@ -1,57 +1,61 @@
 # Authenticated historical dashboard
 
-A standalone Cloudflare Worker serves fixed read-only queries over D1 `checks`, `observations` and `opening_events`. It is deployed separately from ingestion and makes no catalog requests or Bark notifications.
+A separately deployed Worker reads D1 checks, observations and opening events.
+It makes no GMU requests, sends no Bark messages and exposes no mutation routes.
 
 ## Authentication
 
-The HTML shell is public. `/api/dashboard?range=24h` and `range=7d` require `DASHBOARD_READ_TOKEN`, separate from ingestion credentials. Missing/incorrect credentials return HTTP 401; missing server configuration fails closed. Valid credentials and the database binding permit HTTP 200.
+The HTML shell is public. `/api/dashboard?range=24h` and `range=7d` require
+`DASHBOARD_READ_TOKEN`, independent of ingestion. Missing/invalid credentials return
+401; missing server configuration fails closed. The token stays in tab memory,
+is cleared from the input and goes only to the same-origin HTTPS API. Reloading
+requires reentry; tokens do not belong in URLs, persistent storage or screenshots.
+The binding itself permits database access; fixed SELECTs enforce application
+read-only behavior, not a database read-only principal.
 
-The token stays in tab memory and is cleared from the input on login. It is sent only to the same-origin API over HTTPS; reloading requires reentry. Keep it out of source, URLs, persistent browser storage and screenshots.
+## Identities and charts
 
-The D1 binding is a normal binding, not an SQL-enforced read-only role. Fixed SELECTs and the absence of mutation routes enforce read-only application behavior. Per-user authorization, built-in rate limiting and automatic token rotation are not implemented.
+Cards, legends and series derive from configuration and are independent by CRN.
+The [seven configured identities](../README.md#section-identity-and-lifecycle) include
+six active sections and retired IT 304 DL1. Retired history stays queryable; latest
+snapshots can predate the chart window and are labelled history-only. Status is
+current configuration, not a rewrite of past observations.
 
-## Section identities
-
-Cards, legends and chart identities derive from the dashboard course configuration and use CRNs rather than course numbers. The deployed [target table](../README.md#section-identity-and-lifecycle) has six active sections and one retired section, including active IT 304 DL2 and retired IT 304 DL1. Every section, including both IT 304 sections and the three IT 343 sections, has its own total, latest row, color and event identity. Equal values can overlap on the chart without merging data.
-
-Retired history remains queryable. Latest snapshots can predate the selected chart window and are labelled history-only. Status is current configuration, separate from historical observations.
+Both ranges include active and retired history. Queries return at most 16,000
+chronological samples and 50 events. Seven identities at five-minute cadence
+produce 14,112 seven-day samples, or 14,119 including both boundaries. More targets
+need pagination or aggregation. Equal series can overlap without sharing identity.
+Gaps over 15 minutes break chart segments; a lone sample has no connecting segment.
+Times are browser-local and unknown unreserved counts remain unknown.
 
 ## Freshness and recorded coverage
 
-Freshness uses each active section's latest observation across all history and server time. The aggregate follows the worst state and oldest age; retired records do not contribute.
+Each active section's latest observation across all history contributes independently.
+The aggregate uses the worst state/oldest age; retired records are excluded:
 
-| State | Meaning |
+| State | Condition |
 | --- | --- |
-| Healthy | Every active section has a valid observation no more than 10 minutes old |
-| Delayed | Limiting age is over 10 through 15 minutes |
-| Stale | Limiting age exceeds 15 minutes |
-| No data | An active section lacks an observation |
-| Clock issue | An active timestamp is invalid or more than two minutes ahead |
-| Inactive | Every section is retired |
+| Healthy | All active observations valid and at most 10 minutes old |
+| Delayed / stale | Limiting age over 10–15 / over 15 minutes |
+| No data | At least one active observation missing |
+| Clock issue | Invalid active timestamp or more than two minutes ahead |
+| Inactive | No active sections |
 
-The browser ages status once a minute but loads new records only on login, explicit refresh or range change. Only the latest request can update the view or report an error; late responses from an earlier range or refresh are ignored. Success and cadence cover stored checks; they do not count missing dispatches or prove notifications. Cadence uses `LAG` only inside the selected window.
-
-## Presentation and bounds
-
-- The 24-hour and seven-day views retain active and retired identities.
-- Unknown unreserved availability remains unknown, not zero or confirmed eligibility.
-- The sample query returns at most 16,000 chronological rows. Seven identities produce 14,112 samples at five-minute cadence over seven days (14,119 including both boundary samples). This accommodates the six active sections even when retired history remains in the window; larger workloads need pagination or aggregation.
-- Chart segments break across gaps over 15 minutes. A single observation has no connecting segment. Times are browser-local.
-- Events are capped at 50 recent sampled increases. Delayed samples can revise edges; events never generate notifications.
+The browser ages status each minute but fetches on login, refresh or range change.
+Only the latest request may update data or display errors. Coverage and success
+summarize stored checks, not missing dispatches, notifications or registration.
+Cadence uses only gaps within the selected window.
 
 ## Verification
 
-The verified [main CI run](https://github.com/BirdIsOffline/gmu-seat-monitor/actions/runs/46114809008) passed all 34 dashboard tests as part of the 296-test suite. Tests cover authentication, fixed SQL, section isolation, freshness, missing data and rendering. The current seven-identity capacity fixture checks all 14,112 nominal seven-day samples.
+All 34 dashboard tests passed in the [296-test CI result](../README.md#verified-results).
+Live checks passed authenticated 200, unauthorized 401, seven separate identities,
+both ranges, six-section freshness, historical preservation and no JavaScript errors.
+IT 304 DL2 gained real observations through natural monitoring and its connecting
+segment was verified. Browser-only missing-data and out-of-order response/error
+fixtures passed without production writes.
 
-Live verification of the deployed seven-identity release confirmed:
-
-- Authenticated HTTP 200 and missing/invalid-token HTTP 401.
-- Seven separate cards, legends and latest-observation rows, with IT 304 DL1 retired and all six other sections active.
-- Independent freshness inputs from every active section and correct aggregate status in both 24-hour and seven-day views.
-- Both chart ranges, the 16,000-row query bound and no JavaScript exceptions or console errors.
-- Exact preservation of all baseline checks and observations, including retired IT 304 history.
-- Missing-data handling for each active section through browser-only omission replay, without database changes.
-
-IT 304 DL2 accumulated two real observations through natural monitoring, and its connecting chart segment was verified in both ranges. Six browser-only missing-data cases and five out-of-order response/error cases passed without production writes. Subsequent natural monitoring passed all six active checks and ingested history with masked credentials. No historical opening events existed at verification; the live empty state and synthetic event rendering passed, while live event-row rendering remains unverified.
-
-Run `node --check dashboard/worker.js` and `node --test dashboard/worker.test.mjs`. These use mocks, disposable SQLite and a DOM substitute. See the [deployment runbook](DEPLOYMENT.md).
+No historical opening events existed: the live empty state and synthetic event
+rendering passed, but live event-row rendering remains unverified. Run
+`node --test dashboard/worker.test.mjs` offline; use the
+[deployment runbook](DEPLOYMENT.md) for updates.
