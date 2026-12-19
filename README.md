@@ -25,17 +25,17 @@ and local SQLite analytics are tested libraries, not the deployed storage path.
 
 ## Section identity and lifecycle
 
-All six active Spring 2027 sections are deployed and verified. Term: `202710`.
+The updated configuration monitors only IT 341 DL1 in Spring 2027 (`202710`). The other six sections are retired and retain their history. This update awaits publication and dashboard deployment.
 
 | Section | CRN | Status |
 | --- | --- | --- |
 | IT 304 DL1 | 17582 | Retired; history retained |
 | IT 341 DL1 | 17593 | Active |
-| IT 342 DL1 | 17596 | Active |
-| IT 343 DL1 | 17599 | Active |
-| IT 343 DL2 | 20981 | Active |
-| IT 343 DL3 | 21051 | Active |
-| IT 304 DL2 | 21146 | Active |
+| IT 342 DL1 | 17596 | Retired; history retained |
+| IT 343 DL1 | 17599 | Retired; history retained |
+| IT 343 DL2 | 20981 | Retired; history retained |
+| IT 343 DL3 | 21051 | Retired; history retained |
+| IT 304 DL2 | 21146 | Retired; history retained |
 
 Matching includes term, subject, number, section and CRN. State/dashboard identities
 use CRNs; history uses `(term, crn)`. Sections never share baselines or alerts just
@@ -51,8 +51,8 @@ or decreasing counts remain silent while comparison state survives. Notification
 identify section and CRN and use `sound=alarm`, `call=1`, `level=critical`, `volume=10`.
 
 The dashboard has seven independent identities in 24-hour and seven-day views.
-Healthy aggregate freshness requires recent valid observations from all six active
-sections, excluding retired history. Charts are bounded to 16,000 samples and
+Healthy aggregate freshness requires a recent valid IT 341 DL1 observation.
+Retired history is excluded. Charts are bounded to 16,000 samples and
 50 events; unknown counts remain unknown.
 
 ## Dashboard preview
@@ -68,7 +68,7 @@ configuration; no production history or live monitoring.*
 passed **296 tests, zero failures or skips**: 232 Python, 30 Worker/D1 integration
 and 34 dashboard tests. The deployed seven-identity dashboard passed authentication,
 both ranges, six-section freshness and baseline-history preservation checks.
-Natural monitoring checked all six active sections and ingested history.
+Before this retirement update, natural monitoring checked all six then-active sections and ingested history.
 
 A controlled Bark alarm test rang for about 20 seconds. This tested playback,
 not a genuine seat opening. Live event-row rendering remains unverified because

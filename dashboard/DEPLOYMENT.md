@@ -19,7 +19,7 @@ This procedure does not change ingestion, D1 schema, credentials, scheduling or 
    matching the selected source. Evaluate configuration-generated HTML, not unevaluated
    template text; use explicit UTF-8 in local helpers.
 7. Verify all seven cards, identities, legends, latest rows and chart series;
-   IT 304 DL1 stays retired and six sections stay active. Check independent freshness,
+   IT 341 DL1 is active and the other six sections are history-only. Check freshness,
    both ranges, missing data, nullable values, events/empty state and browser errors.
 8. Compare baseline history, accounting for normal ingestion. Verify unchanged
    schema, ingestion deployment and unrelated settings. Observe natural monitoring;

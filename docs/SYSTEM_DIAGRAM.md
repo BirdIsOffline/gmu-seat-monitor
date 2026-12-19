@@ -22,7 +22,7 @@ flowchart TB
     M -.-> K
 ```
 
-Six active sections and one retired section have separate CRN identities. Only
+One active section (IT 341 DL1) and six retired sections have separate CRN identities. Only
 active observations affect freshness. Ingestion and dashboard use different tokens;
 Git publication does not deploy either Worker. Runner loss before acknowledgement
 can lose observations. No student login or registration operation is included.

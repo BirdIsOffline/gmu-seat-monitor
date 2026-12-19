@@ -602,6 +602,9 @@ class RetiredCourseCaptureTests(unittest.TestCase):
 
 class IT343CaptureTests(unittest.TestCase):
     def test_capture_keeps_all_six_active_sections_separate(self):
+        courses = {crn: dict(c, status="retired" if crn == "17582" else "active")
+                   for crn, c in monitor.COURSES.items()}
+        self.enterContext(patch.object(monitor, "COURSES", courses))
         with tempfile.TemporaryDirectory() as tmp:
             capture=CheckCapture(Path(tmp)/"handoff");self.addCleanup(capture.close)
             reference={"seatsAvailable":16,"reservedSeatSummary":"0 of 16 unreserved; 16 of 16 reserved"}

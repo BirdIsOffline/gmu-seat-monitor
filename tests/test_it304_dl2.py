@@ -24,6 +24,12 @@ def sample(crn="21146", unreserved=0):
 
 
 class IT304DL2Tests(unittest.TestCase):
+    def setUp(self):
+        courses = {crn: dict(course, status="retired" if crn == "17582" else "active")
+                   for crn, course in monitor.COURSES.items()}
+        self.enterContext(patch.object(monitor, "COURSES", courses))
+        self.enterContext(patch.object(health_runner, "COURSES", courses))
+
     def test_preserves_all_original_targets_and_distinct_section_identity(self):
         expected = {"17582": ("304", "DL1", "retired"), "17593": ("341", "DL1", "active"),
                     "17596": ("342", "DL1", "active"), "17599": ("343", "DL1", "active"),

@@ -3,11 +3,11 @@
 export const COURSES = [
   {"crn": "17582", "name": "IT 304 DL1", "number": "304", "section": "DL1", "status": "retired", "color": "#6bc7ff"},
   {"crn": "17593", "name": "IT 341 DL1", "number": "341", "section": "DL1", "status": "active", "color": "#fbbf74"},
-  {"crn": "17596", "name": "IT 342 DL1", "number": "342", "section": "DL1", "status": "active", "color": "#6dd5ef"},
-  {"crn": "17599", "name": "IT 343 DL1", "number": "343", "section": "DL1", "status": "active", "color": "#c4a0ff"},
-  {"crn": "20981", "name": "IT 343 DL2", "number": "343", "section": "DL2", "status": "active", "color": "#ff9bb5"},
-  {"crn": "21051", "name": "IT 343 DL3", "number": "343", "section": "DL3", "status": "active", "color": "#7addaa"},
-  {"crn": "21146", "name": "IT 304 DL2", "number": "304", "section": "DL2", "status": "active", "color": "#e8d76d"}
+  {"crn": "17596", "name": "IT 342 DL1", "number": "342", "section": "DL1", "status": "retired", "color": "#6dd5ef"},
+  {"crn": "17599", "name": "IT 343 DL1", "number": "343", "section": "DL1", "status": "retired", "color": "#c4a0ff"},
+  {"crn": "20981", "name": "IT 343 DL2", "number": "343", "section": "DL2", "status": "retired", "color": "#ff9bb5"},
+  {"crn": "21051", "name": "IT 343 DL3", "number": "343", "section": "DL3", "status": "retired", "color": "#7addaa"},
+  {"crn": "21146", "name": "IT 304 DL2", "number": "304", "section": "DL2", "status": "retired", "color": "#e8d76d"}
 ];
 const IDS = COURSES.map(course => course.crn);
 const PLACEHOLDERS = IDS.map(() => '?').join(', ');

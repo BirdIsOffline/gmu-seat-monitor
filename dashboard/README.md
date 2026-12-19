@@ -17,7 +17,7 @@ read-only behavior, not a database read-only principal.
 
 Cards, legends and series derive from configuration and are independent by CRN.
 The [seven configured identities](../README.md#section-identity-and-lifecycle) include
-six active sections and retired IT 304 DL1. Retired history stays queryable; latest
+one active section (IT 341 DL1) and six retired sections. Retired history stays queryable; latest
 snapshots can predate the chart window and are labelled history-only. Status is
 current configuration, not a rewrite of past observations.
 
@@ -49,7 +49,7 @@ Cadence uses only gaps within the selected window.
 ## Verification
 
 All 34 dashboard tests passed in the [296-test CI result](../README.md#verified-results).
-Live checks passed authenticated 200, unauthorized 401, seven separate identities,
+Live checks of the earlier six-active configuration passed authenticated 200, unauthorized 401, seven separate identities,
 both ranges, six-section freshness, historical preservation and no JavaScript errors.
 IT 304 DL2 gained real observations through natural monitoring and its connecting
 segment was verified. Browser-only missing-data and out-of-order response/error

@@ -22,7 +22,8 @@ def row(unreserved=0, reserved=16):
 
 class IT343Tests(unittest.TestCase):
     def setUp(self):
-        legacy = {crn: c for crn, c in monitor.COURSES.items() if crn in ("17582", "17593", "21051")}
+        legacy = {crn: dict(c, status="retired" if crn == "17582" else "active")
+                  for crn, c in monitor.COURSES.items() if crn in ("17582", "17593", "21051")}
         self.enterContext(patch.object(monitor, "COURSES", legacy))
         self.enterContext(patch.object(health_runner, "COURSES", legacy))
 
@@ -141,7 +142,8 @@ def section_row(crn, unreserved=0, reserved=16):
 
 class IT343MultiSectionTests(unittest.TestCase):
     def setUp(self):
-        original = {crn:c for crn,c in monitor.COURSES.items() if crn not in ("17596", "21146")}
+        original = {crn: dict(c, status="retired" if crn == "17582" else "active")
+                    for crn, c in monitor.COURSES.items() if crn not in ("17596", "21146")}
         self.enterContext(patch.object(monitor,"COURSES",original))
         self.enterContext(patch.object(health_runner,"COURSES",original))
 

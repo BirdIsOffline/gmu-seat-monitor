@@ -123,6 +123,9 @@ class ActionableBarkParametersTests(unittest.TestCase):
         self.enterContext(patch.dict(sys.modules, {"winsound": Mock()}))
 
     def test_all_six_active_courses_send_exact_critical_parameters_and_unchanged_messages(self):
+        courses = {crn: dict(c, status="retired" if crn == "17582" else "active")
+                   for crn, c in monitor.COURSES.items()}
+        self.enterContext(patch.object(monitor, "COURSES", courses))
         with tempfile.TemporaryDirectory() as tmp:
             state_path=Path(tmp)/"seat_state.json"
             state={"17582":{"seatsAvailable":18}}

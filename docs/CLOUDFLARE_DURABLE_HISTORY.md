@@ -37,8 +37,8 @@ The protocol permits 64 KiB and 50 observations per check. Bulk insertion uses t
 D1 API statements; each observation changes at most three event edges. This does
 not guarantee every batch fits account CPU limits.
 
-Six active targets at five-minute cadence imply up to 288 checks and 1,728
-observations daily: 2,016 base rows before events, indexes and repair work. This is
+One active target at five-minute cadence implies up to 288 checks and 288
+observations daily: 576 base rows before events, indexes and repair work. This is
 not a billable-write estimate. Storage grows without automatic pruning. Monitor
 CPU, row reads/writes, receipt age, lag, failures and active-course gaps against
 [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and
