@@ -184,6 +184,7 @@ const observed = (crn, minutes, at = now) => ({ crn,
   observed_at_utc: new Date(at - minutes * 60000).toISOString(), total_available: 3,
   unreserved_available: null, classification: 'unknown' });
 
+const sixActive = COURSES.map(c => ({...c, status: c.crn === "17582" ? "retired" : "active"}));
 const withNewSections = rows => [...rows, observed('17596',5), observed('17599',5), observed('20981',5), observed('21146',5)];
 
 test('retired course is history-only and never a stale active target', () => {
@@ -303,11 +304,11 @@ test('browser rendering labels retired history, computes counts, and ages only a
   await vm.runInContext('load()',context);
   assert.match(get('label17582').textContent,/Retired.*history only/);
   assert.match(get('legend17593').textContent,/Active/);
-  assert.match(get('legend21051').textContent,/IT 343 DL3.*Active/);
-  assert.match(get('label21051').textContent,/IT 343 DL3.*Active/);
+  assert.match(get('legend21051').textContent,/IT 343 DL3.*Retired/);
+  assert.match(get('label21051').textContent,/IT 343 DL3.*Retired/);
   assert.equal(get('it21051').textContent,'16');
   assert.equal(get('it17596').textContent,'2');
-  assert.match(get('label17596').textContent,/IT 342 DL1.*17596.*Active/);
+  assert.match(get('label17596').textContent,/IT 342 DL1.*17596.*Retired/);
   assert.match(get('legend17596').textContent,/IT 342 DL1.*17596/);
   assert.equal(get('it17599').textContent,'7');
   assert.equal(get('it20981').textContent,'11');
@@ -316,7 +317,7 @@ test('browser rendering labels retired history, computes counts, and ages only a
     assert.ok(get('legend'+crn).textContent.includes('IT 343 '+section+' · '+crn));
   }
   for(const color of ['#6bc7ff','#6dd5ef','#fbbf74','#c4a0ff','#ff9bb5','#7addaa','#e8d76d'])assert.ok(strokes.includes(color),'missing chart series '+color);
-  assert.match(get('coverage').textContent,/6 active \/ 1 retired/);
+  assert.match(get('coverage').textContent,/1 active \/ 6 retired/);
   assert.equal(get('latestRows').children.length,7);
   assert.equal(get('latestRows').children[0].children[1].textContent,'Retired · history only');
   assert.equal(get('freshnessState').textContent,'Healthy');
@@ -336,16 +337,16 @@ test('browser rendering labels retired history, computes counts, and ages only a
     Object.assign(data,monitoringSummary(rows,now));
     await vm.runInContext('load()',context);
     assert.equal(get('it'+crn).textContent,'—');
-    assert.equal(get('freshnessState').textContent,'No active-course records');
+    assert.equal(get('freshnessState').textContent,'Healthy');
   }
 });
 
 
-test('IT343 must have a real observation before active freshness can be healthy', () => {
-  assert.equal(monitoringSummary([observed('17593',1)],now).freshness.state,'no_data');
-  assert.equal(monitoringSummary(withNewSections([observed('17593',1),observed('21051',16)]),now).freshness.state,'stale');
-  assert.equal(monitoringSummary(withNewSections([observed('17593',12),observed('21051',1)]),now).freshness.state,'delayed');
-  const result=monitoringSummary(withNewSections([observed('17582',10000),observed('17593',1),observed('21051',1)]),now);
+test('When active, IT343 must have a real observation before freshness is healthy', () => {
+  assert.equal(monitoringSummary([observed('17593',1)],now,sixActive).freshness.state,'no_data');
+  assert.equal(monitoringSummary(withNewSections([observed('17593',1),observed('21051',16)]),now,sixActive).freshness.state,'stale');
+  assert.equal(monitoringSummary(withNewSections([observed('17593',12),observed('21051',1)]),now,sixActive).freshness.state,'delayed');
+  const result=monitoringSummary(withNewSections([observed('17582',10000),observed('17593',1),observed('21051',1)]),now,sixActive);
   assert.equal(result.freshness.state,'healthy');
   assert.equal(result.courses.filter(c=>c.status==='active').length,6);
 });
@@ -354,8 +355,8 @@ test('IT343 missing data is not filled with the reference snapshot or treated as
   const { db,sql }=sqliteFixture();
   const data=await (await worker.fetch(apiRequest('24h'),{DB:db,DASHBOARD_READ_TOKEN:token})).json();
   const target=data.courses.find(c=>c.crn==='21051');
-  assert.equal(target.latest,null);assert.equal(target.status,'active');
-  assert.equal(target.freshness.state,'no_data');assert.equal(data.freshness.state,'no_data');
+  assert.equal(target.latest,null);assert.equal(target.status,'retired');
+  assert.equal(target.freshness.state,'retired');assert.equal(data.freshness.state,'no_data');
   assert.deepEqual(data.samples,[]);sql.close();
 });
 
@@ -379,15 +380,15 @@ test('real SQL returns IT343 DL3 samples and events without losing other course 
 });
 
 
-test('each IT343 section independently limits freshness or reports missing data', () => {
-  const full=COURSES.map(c=>observed(c.crn,c.status==='retired'?10000:1));
-  assert.equal(monitoringSummary(full,now).freshness.state,'healthy');
+test('each section in the six-active fixture independently limits freshness or reports missing data', () => {
+  const full=sixActive.map(c=>observed(c.crn,c.status==='retired'?10000:1));
+  assert.equal(monitoringSummary(full,now,sixActive).freshness.state,'healthy');
   for(const crn of ['17596','17599','20981','21051','21146']){
-    const missing=monitoringSummary(full.filter(o=>o.crn!==crn),now);
+    const missing=monitoringSummary(full.filter(o=>o.crn!==crn),now,sixActive);
     assert.equal(missing.freshness.state,'no_data');
     assert.equal(missing.courses.find(c=>c.crn===crn).latest,null);
     for(const [minutes,state] of [[12,'delayed'],[20,'stale'],[-5,'clock_error']]){
-      const result=monitoringSummary(full.map(o=>o.crn===crn?observed(crn,minutes):o),now);
+      const result=monitoringSummary(full.map(o=>o.crn===crn?observed(crn,minutes):o),now,sixActive);
       assert.equal(result.freshness.state,state,crn+' must independently limit freshness');
     }
   }
@@ -451,16 +452,16 @@ test('seven-day query retains seven days for all seven configured identities', a
 });
 
 
-test('IT342 needs its own observation and keeps an independent SQL history', async () => {
+test('Retired IT342 keeps independent SQL history without affecting freshness', async () => {
   const {sql,db,add}=sqliteFixture();
   try{
     let id=1;for(const c of COURSES.filter(c=>c.crn!=='17596'))add(id++,c.crn,2);
     const before=JSON.stringify(sql.prepare('SELECT * FROM observations').all());
     let data=await (await worker.fetch(apiRequest('7d'),{DB:db,DASHBOARD_READ_TOKEN:token})).json();
-    assert.equal(data.freshness.state,'no_data');assert.equal(data.courses.find(c=>c.crn==='17596').latest,null);
+    assert.equal(data.freshness.state,'healthy');assert.equal(data.courses.find(c=>c.crn==='17596').latest,null);
     add(id,'17596',1);sql.prepare('INSERT INTO opening_events VALUES(?,?,?,?,?)').run(id,new Date().toISOString(),0,1,'unreserved_increase');
     data=await (await worker.fetch(apiRequest('7d'),{DB:db,DASHBOARD_READ_TOKEN:token})).json();
-    const c=data.courses.find(c=>c.crn==='17596');assert.equal(c.number,'342');assert.equal(c.section,'DL1');assert.equal(c.status,'active');
+    const c=data.courses.find(c=>c.crn==='17596');assert.equal(c.number,'342');assert.equal(c.section,'DL1');assert.equal(c.status,'retired');
     assert.equal(data.freshness.state,'healthy');assert.equal(data.events[0].crn,'17596');
     assert.equal(JSON.stringify(sql.prepare('SELECT * FROM observations WHERE crn != ?').all('17596')),before);
   }finally{sql.close()}
@@ -603,27 +604,27 @@ test('cards, legends and chart identities use the configured course order and co
 });
 
 
-test('IT304 DL2 is active, distinct in color, and independently limits freshness', () => {
+test('IT304 DL2 has its own color and limits freshness when active in a fixture', () => {
   const retired=COURSES.find(c=>c.crn==='17582'), added=COURSES.find(c=>c.crn==='21146');
-  assert.equal(retired.status,'retired');assert.equal(added.status,'active');
+  assert.equal(retired.status,'retired');assert.equal(added.status,'retired');
   assert.equal(added.number,'304');assert.equal(added.section,'DL2');
   assert.equal(new Set(COURSES.map(c=>c.color)).size,7);
   const full=COURSES.map(c=>observed(c.crn,1));
-  assert.equal(monitoringSummary(full,now).freshness.state,'healthy');
-  assert.equal(monitoringSummary(full.filter(o=>o.crn!=='21146'),now).freshness.state,'no_data');
+  assert.equal(monitoringSummary(full,now,sixActive).freshness.state,'healthy');
+  assert.equal(monitoringSummary(full.filter(o=>o.crn!=='21146'),now,sixActive).freshness.state,'no_data');
   for(const [minutes,state] of [[12,'delayed'],[20,'stale'],[-5,'clock_error']]){
-    assert.equal(monitoringSummary(full.map(o=>o.crn==='21146'?observed('21146',minutes):o),now).freshness.state,state);
+    assert.equal(monitoringSummary(full.map(o=>o.crn==='21146'?observed('21146',minutes):o),now,sixActive).freshness.state,state);
   }
 });
 
-test('real SQL keeps active IT304 DL2 independent of retired DL1 history and events', async () => {
+test('real SQL keeps both retired IT304 histories and events independent', async () => {
   const {sql,db,add}=sqliteFixture();
   try{
     let id=1;for(const c of COURSES.filter(c=>c.crn!=='21146'))add(id++,c.crn,2);
     sql.prepare('INSERT INTO opening_events VALUES(?,?,?,?,?)').run(1,new Date().toISOString(),0,1,'unreserved_increase');
     const before=JSON.stringify(sql.prepare('SELECT * FROM observations').all());
     let data=await (await worker.fetch(apiRequest('7d'),{DB:db,DASHBOARD_READ_TOKEN:token})).json();
-    assert.equal(data.freshness.state,'no_data');assert.equal(data.courses.find(c=>c.crn==='21146').latest,null);
+    assert.equal(data.freshness.state,'healthy');assert.equal(data.courses.find(c=>c.crn==='21146').latest,null);
     add(id,'21146',1);sql.prepare('INSERT INTO opening_events VALUES(?,?,?,?,?)').run(id,new Date().toISOString(),0,3,'unreserved_increase');
     for(const range of ['24h','7d']){
       data=await (await worker.fetch(apiRequest(range),{DB:db,DASHBOARD_READ_TOKEN:token})).json();
@@ -635,4 +636,19 @@ test('real SQL keeps active IT304 DL2 independent of retired DL1 history and eve
     }
     assert.equal(JSON.stringify(sql.prepare('SELECT * FROM observations WHERE crn != ?').all('21146')),before);
   }finally{sql.close()}
+});
+
+
+test('only IT341 is active and every retired section remains history-only', () => {
+  assert.deepEqual(COURSES.filter(c => c.status === 'active').map(c => c.crn), ['17593']);
+  const retired = COURSES.filter(c => c.status === 'retired');
+  assert.equal(retired.length, 6);
+  const rows = [observed('17593', 1), ...retired.map(c => observed(c.crn, 10000))];
+  const summary = monitoringSummary(rows, now);
+  assert.equal(summary.freshness.state, 'healthy');
+  for (const course of summary.courses.filter(c => c.status === 'retired')) {
+    assert.equal(course.freshness.state, 'retired');
+    assert.ok(course.latest);
+  }
+  assert.equal(monitoringSummary(rows.slice(1), now).freshness.state, 'no_data');
 });

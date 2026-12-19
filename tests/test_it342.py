@@ -22,6 +22,12 @@ def row(crn="17596", unreserved=0):
 
 
 class IT342Tests(unittest.TestCase):
+    def setUp(self):
+        courses = {crn: dict(course, status="retired" if crn == "17582" else "active")
+                   for crn, course in monitor.COURSES.items()}
+        self.enterContext(patch.object(monitor, "COURSES", courses))
+        self.enterContext(patch.object(health_runner, "COURSES", courses))
+
     def test_identity_and_existing_lifecycle_are_preserved(self):
         self.assertEqual(list(monitor.active_courses()),["17593","17596","17599","20981","21051","21146"])
         self.assertEqual(monitor.COURSES["17596"],{"name":"IT 342 DL1","number":"342","section":"DL1","status":"active"})

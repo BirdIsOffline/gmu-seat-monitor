@@ -1,7 +1,7 @@
 # Course lifecycle and term changes
 
-The [current configuration](../README.md#section-identity-and-lifecycle) has six active
-Spring 2027 sections and retired IT 304 DL1. Monitor/dashboard status parity is tested.
+The [current configuration](../README.md#section-identity-and-lifecycle) has one active
+Spring 2027 section (IT 341 DL1) and six retired sections. Monitor/dashboard status parity is tested.
 Retirement stops polling/alerts, preserves state and history, and excludes retired
 records from active freshness. No section retires automatically.
 

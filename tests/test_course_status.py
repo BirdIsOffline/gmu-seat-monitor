@@ -189,10 +189,36 @@ class CourseStatusTests(unittest.TestCase):
 
 
 class CurrentCourseConfigurationTests(unittest.TestCase):
-    def test_configuration_keeps_retired_history_and_six_active_targets(self):
+    def test_configuration_keeps_retired_history_and_only_it341_active(self):
         self.assertEqual(set(monitor.COURSES), {"17582", "17593", "17596", "17599", "20981", "21051", "21146"})
         self.assertEqual(monitor.COURSES["17582"]["status"], "retired")
-        self.assertEqual(list(monitor.active_courses()), ["17593", "17596", "17599", "20981", "21051", "21146"])
+        self.assertEqual(list(monitor.active_courses()), ["17593"])
+        self.assertEqual({crn for crn, c in monitor.COURSES.items() if c["status"] == "retired"},
+                         {"17582", "17596", "17599", "20981", "21051", "21146"})
+
+    def test_only_it341_polled_and_all_retired_state_preserved(self):
+        old = {crn: {"seatsAvailable": 2} for crn in monitor.COURSES if crn != "17593"}
+        state = dict(old, **{"17593": {"seatsAvailable": 0}})
+        current = {"seatsAvailable": 1, "reservedSeatSummary": {"unreservedAvailable": 1}}
+        capture = Mock()
+        with (patch.object(monitor, "get_section", return_value=current) as lookup,
+              patch.object(monitor, "notify") as notify, patch.object(monitor, "save_state"),
+              patch.object(monitor.time, "sleep"), contextlib.redirect_stdout(io.StringIO())):
+            self.assertEqual(monitor.check_once("202710", state, capture), 0)
+        lookup.assert_called_once_with("202710", "17593", "341")
+        self.assertIn("IT 341 DL1 (CRN 17593)", notify.call_args.args[0])
+        self.assertEqual(notify.call_count, 1)
+        self.assertEqual(notify.call_args.kwargs, {"actionable": True})
+        capture.observe.assert_called_once_with("202710", "17593", "341", monitor.snapshot(current))
+        self.assertEqual({crn: state[crn] for crn in old}, old)
+
+    def test_health_requires_only_it341_and_reports_retired_sections(self):
+        healthy, courses = health_runner.summarize_output(ACTIVE_LINE, 0)
+        self.assertTrue(healthy)
+        self.assertEqual({c["crn"]: c["status"] for c in courses},
+                         {crn: "success" if crn == "17593" else "retired"
+                          for crn in monitor.COURSES})
+        self.assertFalse(health_runner.summarize_output("", 0)[0])
 
     def test_dashboard_statuses_match_monitor_configuration(self):
         source = (ROOT / "dashboard/worker.js").read_text(encoding="utf-8")

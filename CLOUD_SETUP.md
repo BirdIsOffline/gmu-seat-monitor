@@ -44,10 +44,9 @@ monitor, validates/caches state and separately submits history when enabled.
 `cancel-in-progress: false` prevents cancellation but is not a durable dispatch queue.
 
 The supervisor allows 240 seconds, the whole job five minutes, and historical
-submission has a separate 20-second deadline within the remaining time. Six active
-sections require 24 catalog requests plus six two-second pauses. A synthetic
-250 ms/request fixture takes 18 seconds, excluding discovery, notifications and
-setup; this is not measured live latency. Slow responses can exceed the unchanged
+submission has a separate 20-second deadline within the remaining time. The sole active
+section requires four catalog requests plus one two-second pause, excluding term
+discovery, notifications and setup. Slow responses can exceed the unchanged
 limit and must fail health rather than report complete checks.
 
 Pause by stopping dispatch and setting `GMU_POLLING_APPROVED=false`, or disabling
