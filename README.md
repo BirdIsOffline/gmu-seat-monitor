@@ -25,7 +25,7 @@ and local SQLite analytics are tested libraries, not the deployed storage path.
 
 ## Section identity and lifecycle
 
-The updated configuration monitors only IT 341 DL1 in Spring 2027 (`202710`). The other six sections are retired and retain their history. This update awaits publication and dashboard deployment.
+The updated configuration monitors only IT 341 DL1 in Spring 2027 (`202710`). The other six sections are retired and retain their history. The single-target monitor and dashboard are deployed and verified.
 
 | Section | CRN | Status |
 | --- | --- | --- |
@@ -64,11 +64,11 @@ configuration; no production history or live monitoring.*
 
 ## Verified results
 
-[Main CI run 46114809008](https://github.com/BirdIsOffline/gmu-seat-monitor/actions/runs/46114809008)
-passed **296 tests, zero failures or skips**: 232 Python, 30 Worker/D1 integration
-and 34 dashboard tests. The deployed seven-identity dashboard passed authentication,
+[Main CI run 50425937277](https://github.com/BirdIsOffline/gmu-seat-monitor/actions/runs/50425937277)
+passed **299 tests, zero failures or skips**: 234 Python, 30 Worker/D1 integration
+and 35 dashboard tests. The deployed seven-identity dashboard passed authentication,
 both ranges, six-section freshness and baseline-history preservation checks.
-Before this retirement update, natural monitoring checked all six then-active sections and ingested history.
+After the retirement update, natural monitoring passed one active check and ingested history. The dashboard verified both ranges, IT 341 freshness and exact preservation of 46,670 baseline observations.
 
 A controlled Bark alarm test rang for about 20 seconds. This tested playback,
 not a genuine seat opening. Live event-row rendering remains unverified because
