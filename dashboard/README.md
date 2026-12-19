@@ -48,12 +48,15 @@ Cadence uses only gaps within the selected window.
 
 ## Verification
 
-All 34 dashboard tests passed in the [296-test CI result](../README.md#verified-results).
+All 35 dashboard tests passed in the [299-test CI result](../README.md#verified-results).
 Live checks of the earlier six-active configuration passed authenticated 200, unauthorized 401, seven separate identities,
 both ranges, six-section freshness, historical preservation and no JavaScript errors.
 IT 304 DL2 gained real observations through natural monitoring and its connecting
 segment was verified. Browser-only missing-data and out-of-order response/error
 fixtures passed without production writes.
+
+The single-target update also passed authenticated 200, unauthorized 401, both ranges,
+IT 341-only freshness and preservation of the six retired histories.
 
 No historical opening events existed: the live empty state and synthetic event
 rendering passed, but live event-row rendering remains unverified. Run

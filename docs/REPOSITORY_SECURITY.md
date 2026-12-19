@@ -52,7 +52,7 @@ The hardening release passed 252 tests and natural monitoring before/after
 enforcement. Hash-verified installs took one to two seconds in those runs, within
 the five-minute budget. Three Windows Git-ignore fixtures were corrected to use
 explicit LF input and then passed Ubuntu. The current total is
-[296 tests](../README.md#verified-results), not that historical baseline.
+[299 tests](../README.md#verified-results), not that historical baseline.
 
 The earlier advisory review found an affected local Certifi version; the pinned
 2026.11.20 release and inspected monitoring installation were outside the reported

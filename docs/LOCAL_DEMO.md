@@ -17,7 +17,7 @@ node --check dashboard/worker.js
 node --test dashboard/worker.test.mjs
 ```
 
-The verified suite passed 296 tests with zero failures/skips; see the
+The verified suite passed 299 tests with zero failures/skips; see the
 [README](../README.md#verified-results). POSIX locks, timers and outbox tests require
 Linux/POSIX. Windows can run compatible subsets, such as `test_it343.py`,
 `test_notification_pipeline.py` and dashboard tests, but not the complete suite.
